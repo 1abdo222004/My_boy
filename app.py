@@ -2,10 +2,12 @@ import telebot
 from telebot import types
 import requests
 from html import escape
-
+import aiohttp
+import asyncio
 # ===================== إعدادات البوت =====================
-BOT_TOKEN = "6349815484:AAEq3BMRGm5RQYDXwWsxD0sLvCicrlNMSPc"
-API_URL = "https://demo.api4ai.cloud/nsfw/v1/results"
+BOT_TOKEN = $token
+API_URL = $url
+
 HEADERS = {
     'User-Agent': "Mozilla/5.0",
     'a4a-client-app-id': "api4.ai"
@@ -26,6 +28,7 @@ def check_bot_permissions(chat_id):
         me = bot.get_me()
         bot_id = me.id
         member = bot.get_chat_member(chat_id, bot_id)
+        print(member)
         status = getattr(member, "status", None)
 
         if status in ("administrator", "creator"):
@@ -46,34 +49,126 @@ def check_bot_permissions(chat_id):
     return None
 
 # ===================== منشن الإداريين =====================
-def tag_admins_in_chat(chat_id):
-    try:
-        admins = bot.get_chat_administrators(chat_id)
-        me = check_bot_permissions(chat_id)
-        if not admins:
-            return "❌ لا يوجد إداريون في هذه المجموعة!"
+def tag(chat_id, reply_to_message_id=None):
 
-        tag_list = []
-        for admin in admins:
-            user = admin.user
-            if user.is_bot:
-                continue
+    REQUIRED_PERMISSIONS = {
+        "can_delete_messages": "❌ حذف الرسائل",
+        "can_restrict_members": "🚫 تقييد الأعضاء",
+  
+        "can_manage_chat": "⚙️ إدارة المجموعة",
+    }
 
-            if user.username:
-                tag_list.append(f"@{user.username}")
-            else:
-                safe_name = escape(user.first_name)
-                tag_list.append(f'<a href="tg://user?id={user.id}">{safe_name}</a>')
+    admins = bot.get_chat_administrators(chat_id)
+    if not admins:
+        bot.send_message(chat_id, "❌ لم أجد إداريين.", parse_mode="HTML")
+        return
 
-        if not tag_list:
-            return "❌ لا يمكن منشن الإدمن (لا يملكون يوزر)."
+    bot_admin = None
+    for admin in admins:
+        if admin.user.id == bot.get_me().id:
+            bot_admin = admin
+            break
 
-        tags = " ".join(tag_list)
-        return f"⚠️ استدعاء الإداريين:\n{tags}\n يرجي منحي الصلاحيات الاتية {me}"
+    if bot_admin is None:
+        bot.send_message(chat_id, "❌ يجب رفع البوت كأدمن.", parse_mode="HTML")
+        return
 
-    except Exception as e:
-        return f"❌ حدث خطأ أثناء جلب الإداريين:\n{e}"
+    missing = []
+    for perm, text in REQUIRED_PERMISSIONS.items():
+        if not getattr(bot_admin, perm, False):
+            missing.append(text)
 
+    if not missing:
+        bot.send_message(chat_id, "✅ جميع الصلاحيات موجودة ❤️", parse_mode="HTML")
+        return
+
+    # منشن الإداريين بدون أي مشاكل Markdown
+    mention_list = []
+    for admin in admins:
+        if not admin.user.is_bot:
+            name = admin.user.first_name or "Admin"
+            mention = f'<a href="tg://user?id={admin.user.id}">{name}</a>'
+            mention_list.append(mention)
+
+    missing_text = "<br>".join(missing)
+
+    text = (
+        f"🚨 <b>تنبيه مهم للإداريين</b> 🚨<br><br><b>تم اضافتي الي مجموعة يرجى تأكد من الصلاحيات التالية<b>"
+        f" الصلاحيات:<br>{missing_text}<br><br>"
+        f"يرجى منحها من قبل الإداريين:<br>"
+        + " ".join(mention_list)
+    )
+
+    bot.send_message(
+        chat_id,
+        text,
+        parse_mode="HTML",
+        reply_to_message_id=reply_to_message_id
+    )
+def tag_admins_in_chat(chat_id, reply_to_message_id=None):
+
+    REQUIRED_PERMISSIONS = {
+        "can_delete_messages": "❌ حذف الرسائل",
+        "can_restrict_members": "🚫 تقييد الأعضاء",
+        "can_manage_chat": "⚙️ إدارة المجموعة",
+    }
+
+    admins = bot.get_chat_administrators(chat_id)
+    if not admins:
+        bot.send_message(chat_id, "❌ لم أجد إداريين.", parse_mode="HTML")
+        return
+
+    # استخراج صلاحيات البوت نفسه
+    bot_admin = None
+    for admin in admins:
+        if admin.user.id == bot.get_me().id:
+            bot_admin = admin
+            break
+
+    if bot_admin is None:
+        bot.send_message(chat_id, "❌ يجب رفع البوت كأدمن.", parse_mode="HTML")
+        return
+
+    # الصلاحيات الناقصة
+    missing = []
+    for perm, text in REQUIRED_PERMISSIONS.items():
+        if not getattr(bot_admin, perm, False):
+            missing.append(text)
+
+    if not missing:
+        bot.send_message(
+    chat_id,
+    "🤖✨ تم إضافة البوت إلى المجموعة بنجاح!\n\n"
+    "🔐 جميع الصلاحيات المطلوبة متوفرة، ويمكنني الآن العمل بكل ميزاتي بدون مشاكل ❤️",
+    parse_mode="HTML"
+)
+        return
+
+    # منشن الإداريين بأمان
+    mention_list = []
+    for admin in admins:
+        if not admin.user.is_bot:
+            name = admin.user.first_name or "Admin"
+            mention = f'<a href="tg://user?id={admin.user.id}">{name}</a>'
+            mention_list.append(mention)
+
+    missing_text = "\n".join(missing)
+    mentions = " ".join(mention_list)
+
+    text = (
+        "🚨 <b>تنبيه مهم للإداريين</b> 🚨\n\n"
+        "البوت ينقصه الصلاحيات التالية:\n"
+        f"{missing_text}\n\n"
+        "يرجى منحها من قبل الإداريين:\n"
+        f"{mentions}"
+    )
+
+    bot.send_message(
+        chat_id,
+        text,
+        parse_mode="HTML",
+        reply_to_message_id=reply_to_message_id
+    )
 # ===================== التحقق من الأدمن =====================
 def is_admin(chat_id, user_id):
     try:
@@ -83,11 +178,19 @@ def is_admin(chat_id, user_id):
         return False
 
 # ===================== تحليل الصور =====================
-def analyze_image(image_bytes):
+
+
+
+
+async def analyze_image_async(image_bytes):
     try:
-        files = {'image': ('image.jpg', image_bytes, 'image/jpeg')}
-        r = requests.post(API_URL, files=files, headers=HEADERS, timeout=5)
-        result = r.json()
+        data = aiohttp.FormData()
+        data.add_field('image', image_bytes, filename='image.jpg', content_type='image/jpeg')
+
+        async with aiohttp.ClientSession() as session:
+            async with session.post(API_URL, data=data, headers=HEADERS, timeout=5) as resp:
+                result = await resp.json()
+
         classes = result['results'][0]['entities'][0]['classes']
         nsfw_percent = classes['nsfw'] * 100
         return nsfw_percent > 30
@@ -95,6 +198,16 @@ def analyze_image(image_bytes):
         print("Error analyzing image:", e)
         return False
 
+# ==========================
+# مثال لتشغيل 100 صورة بسرعة
+# ==========================
+async def main(images_bytes_list):
+    tasks = [analyze_image_async(img) for img in images_bytes_list]
+    results = await asyncio.gather(*tasks)
+    return results
+
+# مثال استخدام
+# asyncio.run(main(list_of_100_images))
 # ===================== التعامل مع الصور المرسلة =====================
 @bot.message_handler(content_types=['photo'])
 def handle_photo(message):
@@ -102,10 +215,11 @@ def handle_photo(message):
         file_id = message.photo[-1].file_id
         file_info = bot.get_file(file_id)
         image = bot.download_file(file_info.file_path)
-
-        if analyze_image(image):
-            # حذف الصورة
+        result = asyncio.run(analyze_image_async(image))
+        if result:
+           
             bot.delete_message(message.chat.id, message.message_id)
+            
             # كتم المستخدم
             bot.restrict_chat_member(
                 message.chat.id,
@@ -115,6 +229,7 @@ def handle_photo(message):
             bot.send_message(message.chat.id,
                 f"🚫 تم كتم {message.from_user.first_name} بسبب صورة غير لائقة.")
     except Exception as e:
+        
         tag_admins_in_chat(message.chat.id)
 
 # ===================== أوامر الكتم والحظر =====================
@@ -130,7 +245,11 @@ def mute_user(message):
         )
         bot.reply_to(message, f"✅ تم كتم {message.reply_to_message.from_user.first_name}.")
     except Exception as e:
-        bot.reply_to(message, f"❌ فشل في الكتم: {e}")
+    	error = str(e)
+    	if "Bad Request: user is an administrator of the chat" in error:
+    		bot.reply_to(message, "❌ لا يمكنني كتم هذا المستخدم لأنه مشرف.")
+    	elif "Bad Request: can't restrict self" in error:
+    		bot.reply_to(message, "❌ لا يمكنني كتم نفسي.")
 
 @bot.message_handler(func=lambda msg: msg.reply_to_message and msg.text.lower() == "الغاء الكتم")
 def unmute_user(message):
@@ -149,7 +268,10 @@ def unmute_user(message):
         )
         bot.reply_to(message, f"🔊 تم إلغاء كتم {message.reply_to_message.from_user.first_name}.")
     except Exception as e:
-        bot.reply_to(message, f"❌ فشل في إلغاء الكتم: {e}")
+        print(e)
+        
+        	
+        	
 
 @bot.message_handler(func=lambda msg: msg.reply_to_message and msg.text.lower() == "حظر")
 def ban_user(message):
@@ -159,8 +281,13 @@ def ban_user(message):
         bot.ban_chat_member(message.chat.id, message.reply_to_message.from_user.id)
         bot.reply_to(message, f"✅ تم حظر {message.reply_to_message.from_user.first_name}.")
     except Exception as e:
-        bot.reply_to(message, f"❌ فشل في الحظر: {e}")
-
+    	error = str(e)
+    	if "Bad Request: user is an administrator of the chat" in error:
+    		bot.reply_to(message, "❌ لا يمكنني حظر هذا المستخدم لأنه مشرف.")
+    	elif "Bad Request: can't restrict self" in error:
+    		bot.reply_to(message, "❌ لا يمكنني حظر نفسي.")
+    	else:
+    		bot.reply_to(message, f"⚠️ حدث خطأ غير متوقع:\n{error}")
 @bot.message_handler(func=lambda msg: msg.reply_to_message and msg.text.lower() == "الغاء الحظر")
 def unban_user(message):
     if not is_admin(message.chat.id, message.from_user.id):
@@ -201,8 +328,13 @@ def help_cmd(message):
 @bot.message_handler(content_types=['new_chat_members'])
 def welcome(message):
     for user in message.new_chat_members:
-        bot.reply_to(message, f"👋 أهلًا وسهلًا {user.first_name} في المجموعة!")
+        me=bot.get_me().id
+        if user.id==me:
+        	tag(message.chat.id)
+        	bot.send_message(5343064159,'تمت اضافة البوت الى مجموعة')
+        
+        
 
 # ===================== تشغيل البوت =====================
 print("✅ البوت يعمل...")
-bot.infinity_polling()
+bot.infinity_polling() 
