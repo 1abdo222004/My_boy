@@ -5,8 +5,8 @@ from html import escape
 import aiohttp
 import asyncio
 # ===================== إعدادات البوت =====================
-BOT_TOKEN = $token
-API_URL = $url
+BOT_TOKEN = "6349815484:AAEq3BMRGm5RQYDXwWsxD0sLvCicrlNMSPc"
+API_URL = "https://demo.api4ai.cloud/nsfw/v1/results"
 
 HEADERS = {
     'User-Agent': "Mozilla/5.0",
