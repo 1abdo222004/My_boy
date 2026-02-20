@@ -7,7 +7,7 @@ import torch
 import os
 
 # ================== إعدادات ==================
-TOKEN = "8102359893:AAEZUgzUtWN4xyjpApOjQ_ZA3Tv9NGssnF0"
+TOKEN = "6629494142:AAH28Xbc5VBbHrWHik2H-a08Z3uhvP7zZmY"
 bot = telebot.TeleBot(TOKEN)
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
