@@ -1,4 +1,6 @@
-requests 
-telebot
-asyncio
-aiohttp
+pyTelegramBotAPI
+transformers
+torch
+Pillow
+numpy
+accelerate
